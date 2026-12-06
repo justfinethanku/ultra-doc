@@ -1,10 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Generate Section Index
- * Creates SECTIONS.json with token-optimized content sections from markdown files
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
@@ -17,7 +12,6 @@ const CONTEXT_DIR = path.join(process.cwd(), 'context_for_llms');
 const OUTPUT_FILE = path.join(CONTEXT_DIR, 'SECTIONS.json');
 
 function estimateTokens(text) {
-  // Rough estimate: ~4 characters per token
   return Math.ceil(text.length / 4);
 }
 
@@ -30,11 +24,9 @@ function extractSections(content, filename) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
 
-    // Detect markdown headings
     const headingMatch = line.match(/^(#{1,6})\s+(.+)/);
 
     if (headingMatch) {
-      // Save previous section if exists
       if (currentSection) {
         const sectionText = currentContent.join('\n').trim();
         sections.push({
@@ -45,7 +37,6 @@ function extractSections(content, filename) {
         });
       }
 
-      // Start new section
       const level = headingMatch[1].length;
       const title = headingMatch[2].trim();
 
@@ -61,7 +52,6 @@ function extractSections(content, filename) {
     }
   }
 
-  // Save final section
   if (currentSection) {
     const sectionText = currentContent.join('\n').trim();
     sections.push({

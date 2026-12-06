@@ -30,7 +30,6 @@ function test(name, check) {
 function run(script, root) {
   const result = spawnSync(process.execPath, [path.join(scripts, script)], {
     cwd: root, encoding: 'utf8', timeout: 20000,
-    // Fixtures must not discover a repository above their temporary root.
     env: { ...process.env, GIT_CEILING_DIRECTORIES: os.tmpdir() }
   });
   assert.ifError(result.error);
@@ -155,7 +154,6 @@ for (const format of ['generated', 'legacy']) {
     git(root, 'commit', '-qm', 'Update module contract');
     const head = git(root, 'rev-parse', '--short=7', 'HEAD').trim();
     generate(root, format);
-    // Keep source timestamps older than docs so only Git detects this change.
     const old = new Date('2020-01-01T00:00:00.000Z');
     for (const file of ['src/module.mjs', 'src/settings.json']) fs.utimesSync(path.join(root, file), old, old);
     successful('analyze-doc-state.mjs', root);

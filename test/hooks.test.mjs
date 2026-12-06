@@ -50,7 +50,6 @@ function event(root, tool = 'Write') {
 }
 
 function run(input, launch, plugin = repo) {
-  // Execute the registered shell command verbatim, with Claude's plugin env.
   const result = spawnSync('sh', ['-c', handler.command], {
     cwd: launch,
     env: { ...process.env, CLAUDE_PLUGIN_ROOT: plugin },

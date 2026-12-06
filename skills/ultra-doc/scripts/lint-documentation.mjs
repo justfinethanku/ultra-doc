@@ -1,10 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Lint Documentation
- * Checks documentation quality and consistency
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
@@ -90,7 +85,6 @@ const RULES = {
       while ((match = linkPattern.exec(content)) !== null) {
         const url = match[2];
 
-        // Check internal .md links
         if (url.endsWith('.md') && !url.startsWith('http')) {
           const targetPath = path.join(CONTEXT_DIR, url);
           if (!fs.existsSync(targetPath)) {
@@ -117,7 +111,6 @@ const RULES = {
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
 
-        // Skip code blocks and links
         if (line.trim().startsWith('```') || line.includes('](http')) {
           continue;
         }
@@ -255,7 +248,6 @@ function lintDocumentation() {
     }
   }
 
-  // Print results
   console.log(`\n📋 Documentation Lint Results\n`);
 
   if (totalIssues === 0) {
@@ -276,7 +268,6 @@ function lintDocumentation() {
     }
   }
 
-  // Generate and save warning digest
   const digestPath = generateWarningDigest(results, warningCount + errorCount);
   let parityIssues = [];
   let parityCheckRan = false;
@@ -297,7 +288,6 @@ function lintDocumentation() {
 
   appendHealthSummary(digestPath, parityIssues, parityCheckRan);
 
-  // Exit with error code if there are errors
   if (errorCount > 0) {
     console.log('\n❌ Linting failed with errors');
     process.exit(1);
@@ -330,14 +320,9 @@ function checkDualDocsConsistency() {
         severity: 'warning'
       });
     } else {
-      // Check timestamps if possible
-      // For now, just existence is a good start.
-      // We could compare mtime, but generate-human-doc.mjs handles that.
-      // If we want to be strict, we could check if human doc is OLDER than machine doc.
       const llmStats = projectFs.statSync(path.join(CONTEXT_DIR, file));
       const humanStats = projectFs.statSync(humanPath);
 
-      // Allow some buffer (e.g. 1 second) for file system operations
       if (humanStats.mtimeMs < llmStats.mtimeMs - 1000) {
         issues.push({
           message: `Human documentation outdated for: ${file}`,
@@ -354,7 +339,6 @@ function generateWarningDigest(results, issueCount) {
   const digestLines = [];
   const allWarnings = [];
 
-  // Collect all warnings/errors
   for (const [file, issues] of Object.entries(results)) {
     for (const issue of issues) {
       if (issue.severity === 'warning' || issue.severity === 'error') {
@@ -363,13 +347,11 @@ function generateWarningDigest(results, issueCount) {
     }
   }
 
-  // Sort by severity (error first) then file
   allWarnings.sort((a, b) => {
     if (a.severity !== b.severity) return a.severity === 'error' ? -1 : 1;
     return a.file.localeCompare(b.file);
   });
 
-  // Create Markdown content
   let mdContent = '# Documentation Lint Warnings\n\n';
 
   if (allWarnings.length === 0) {
@@ -377,7 +359,6 @@ function generateWarningDigest(results, issueCount) {
   } else {
     mdContent += `Found ${allWarnings.length} issues that need attention.\n\n`;
 
-    // Add top issues to markdown
     for (const w of allWarnings) {
       const icon = w.severity === 'error' ? '🔴' : '⚠️';
       mdContent += `- ${icon} **${w.file}** (Line ${w.line}): ${w.message} [${w.rule}]\n`;
@@ -388,7 +369,6 @@ function generateWarningDigest(results, issueCount) {
   projectFs.writeFileSync(digestPath, mdContent);
   console.log(`\n📝 Warning digest saved to: ${path.relative(process.cwd(), digestPath)}`);
 
-  // Print top 5 to console
   if (allWarnings.length > 0) {
     console.log('\n👀 Top Actionable Warnings:');
     const top5 = allWarnings.slice(0, 5);

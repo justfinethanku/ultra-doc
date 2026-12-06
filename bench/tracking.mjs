@@ -1,5 +1,3 @@
-// Run: node bench/tracking.mjs [baseline-script.mjs] [samples=5]
-// Builds local Git fixtures; never touches the caller's repository or docs.
 import assert from 'assert';
 import fs from 'fs';
 import os from 'os';
@@ -22,8 +20,6 @@ for (const size of [100, 1000, 3000]) {
     const pointers = {};
     for (let i = 0; i < size; i++) {
       fs.writeFileSync(path.join(root, `src/changed-${i}.js`), 'const value = 1;\n');
-      // Only two changed files are documented: avoid letting Git diff subprocess
-      // time hide the cost of looking up every other change in a large overlay.
       pointers[`guide-${i % 100}.md#Section-${i}`] = {
         files: [`src/stable-${i}.js`, ...(i < 2 ? [`src/changed-${i}.js`] : [])]
       };
@@ -54,9 +50,8 @@ for (const size of [100, 1000, 3000]) {
       else expected = { report, state };
       return elapsed;
     };
-    for (const script of scripts) run(script); // Warmup, including Git's filesystem cache.
+    for (const script of scripts) run(script);
     for (let sample = 0; sample < samples; sample++) {
-      // Alternate execution order so a later variant does not always get warmer caches.
       const order = scripts.map((_, i) => i);
       if (sample % 2) order.reverse();
       for (const i of order) times[i].push(run(scripts[i]));

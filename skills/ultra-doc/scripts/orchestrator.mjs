@@ -1,10 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Ultra-Doc Orchestrator
- * Implements the main decision tree and interactive menu.
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';

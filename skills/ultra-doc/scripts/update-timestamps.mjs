@@ -1,10 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Update Timestamps
- * Updates "Last Updated" timestamps in documentation files
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
@@ -23,7 +18,7 @@ function updateTimestamps() {
   }
 
   const files = projectFs.readdirSync(CONTEXT_DIR).filter(f => f.endsWith('.md'));
-  const now = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
+  const now = new Date().toISOString().split('T')[0];
   let updatedCount = 0;
 
   for (const file of files) {
@@ -31,15 +26,12 @@ function updateTimestamps() {
     let content = projectFs.readFileSync(filePath, 'utf-8');
 
     if (TIMESTAMP_PATTERN.test(content)) {
-      // Update existing timestamp
       content = content.replace(TIMESTAMP_PATTERN, `Last Updated: ${now}`);
       updatedCount++;
     } else {
-      // Add timestamp at the top of the file (after frontmatter if present)
       const lines = content.split('\n');
       let insertIndex = 0;
 
-      // Skip frontmatter if present
       if (lines[0] === '---') {
         const endIndex = lines.findIndex((line, i) => i > 0 && line === '---');
         insertIndex = endIndex >= 0 ? endIndex + 1 : 0;

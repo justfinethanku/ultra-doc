@@ -1,10 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Generate LLM Index
- * Creates llms.txt and INDEX.md for AI assistant navigation
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
@@ -105,7 +100,6 @@ This directory contains AI-optimized documentation for navigating and understand
     const stats = getFileStats(filePath);
     const fileContent = projectFs.readFileSync(filePath, 'utf-8');
 
-    // Extract first heading as description
     const headingMatch = fileContent.match(/^#\s+(.+)/m);
     const description = headingMatch ? headingMatch[1] : 'Documentation file';
 

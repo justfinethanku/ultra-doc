@@ -1,11 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Render Relationships
- * Scans source code for imports to build a dependency graph.
- * Generates context_for_llms/RELATIONSHIPS.json
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
@@ -18,7 +12,6 @@ const ROOT_DIR = process.cwd();
 const LLM_DIR = path.join(ROOT_DIR, 'context_for_llms');
 const OUTPUT_FILE = path.join(LLM_DIR, 'RELATIONSHIPS.json');
 
-// Simple regex to find imports
 const IMPORT_REGEX = /import\s+(?:[^'"]+from\s+)?['"]([^'"]+)['"]/g;
 const REQUIRE_REGEX = /require\(['"]([^'"]+)['"]\)/g;
 
@@ -68,7 +61,6 @@ function renderRelationships() {
 
   const fileIdMap = new Map();
 
-  // Create nodes
   sourceFiles.forEach((file, index) => {
     const relativePath = path.relative(ROOT_DIR, file);
     relationships.nodes.push({
@@ -78,17 +70,14 @@ function renderRelationships() {
     fileIdMap.set(relativePath, relativePath);
   });
 
-  // Create edges
   for (const file of sourceFiles) {
     const relativePath = path.relative(ROOT_DIR, file);
     const imports = extractImports(file);
 
     for (const imp of imports) {
-      // Resolve import to file path (simplified)
       let target = imp;
       if (imp.startsWith('.')) {
         const resolved = path.join(path.dirname(file), imp);
-        // Try adding extensions
         const extensions = ['.js', '.mjs', '.ts', '/index.js'];
         for (const ext of extensions) {
           if (fs.existsSync(resolved + ext)) {
@@ -102,7 +91,6 @@ function renderRelationships() {
         }
       }
 
-      // Only add edge if target is in our source files
       if (fileIdMap.has(target)) {
         relationships.edges.push({
           source: relativePath,

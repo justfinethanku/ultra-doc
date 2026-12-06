@@ -1,10 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Generate Changelog
- * Creates a changelog entry for documentation updates.
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
@@ -16,7 +11,6 @@ const __dirname = path.dirname(__filename);
 
 const CHANGELOG_DIR = path.join(process.cwd(), 'changelog');
 
-// Ensure changelog dir exists
 if (!fs.existsSync(CHANGELOG_DIR)) {
     projectFs.mkdirSync(CHANGELOG_DIR, { recursive: true });
 }

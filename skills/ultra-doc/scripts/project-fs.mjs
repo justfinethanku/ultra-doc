@@ -1,4 +1,3 @@
-/** Project data I/O. Plugin code may live elsewhere; data stays under cwd. */
 import fs from 'fs';
 import path from 'path';
 
@@ -25,8 +24,6 @@ export function createProjectFs(root = process.cwd()) {
     return a.dev === b.dev && a.ino === b.ino;
   }
 
-  // Check every component, including existing ancestors of a not-yet-created
-  // output. Reject even in-root symlinks so enumeration never follows cycles.
   function checkedPath(target, allowMissing = false) {
     if (typeof target !== 'string') throw new TypeError('Project paths must be strings');
     const absolute = path.resolve(projectRoot, target);
@@ -64,8 +61,7 @@ export function createProjectFs(root = process.cwd()) {
   function withFile(target, flags, allowMissing, action) {
     const before = checkedPath(target, allowMissing);
     if (before.stat && !before.stat.isFile()) refuse(target, 'not a regular file');
-    // Do not truncate on open: validate the descriptor and path again first.
-    // O_EXCL also prevents following a newly inserted link on file creation.
+    // Never O_TRUNC on open: validate fd/path first, and O_EXCL blocks symlink swaps on create.
     const create = !before.stat && allowMissing;
     let fd;
     try {
@@ -141,8 +137,6 @@ export function createProjectFs(root = process.cwd()) {
   function readdirSync(target, options = {}) {
     const { absolute, stat } = checkedPath(target);
     if (!stat.isDirectory()) refuse(target, 'not a directory');
-    // Dirents plus lstat/realpath validation exclude links (including dangling
-    // links), special files and cycles before callers decide what to recurse into.
     const entries = fs.readdirSync(absolute, { withFileTypes: true });
     const safe = entries.filter(entry => {
       const child = path.join(absolute, entry.name);

@@ -1,13 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * analyze-doc-state.mjs
- *
- * Analyzes documentation health and generates DOC_STATE.json
- * Tracks completeness, freshness, and validation status of all docs
- * Uses CODE_POINTERS.json and RELATIONSHIPS.json for deep analysis.
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
@@ -16,16 +8,12 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Configuration
 const ROOT_DIR = process.cwd();
 const DOCS_DIR = path.join(ROOT_DIR, 'context_for_llms');
 const CODE_POINTERS_FILE = path.join(DOCS_DIR, 'CODE_POINTERS.json');
 const RELATIONSHIPS_FILE = path.join(DOCS_DIR, 'RELATIONSHIPS.json');
 const OUTPUT_FILE = path.join(DOCS_DIR, 'DOC_STATE.json');
 
-/**
- * Get file modification time
- */
 function getFileModTime(filePath) {
   try {
     const stats = projectFs.statSync(filePath);
@@ -35,9 +23,6 @@ function getFileModTime(filePath) {
   }
 }
 
-/**
- * Calculate days between two dates
- */
 function daysBetween(date1, date2) {
   const d1 = new Date(date1);
   const d2 = new Date(date2);
@@ -45,22 +30,16 @@ function daysBetween(date1, date2) {
   return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 }
 
-/**
- * Analyze a single markdown file
- */
 function analyzeMarkdownFile(filePath) {
   const content = projectFs.readFileSync(filePath, 'utf-8');
   const lines = content.split('\n');
 
-  // Count sections (headings)
   const headings = lines.filter(line => line.trim().startsWith('#'));
   const sectionCount = headings.length;
 
-  // Estimate completeness based on content length and structure
   const wordCount = content.split(/\s+/).length;
   const codeBlocks = (content.match(/```/g) || []).length / 2;
 
-  // Simple completeness score (0-1)
   let completeness = 0;
   if (sectionCount > 0) completeness += 0.3;
   if (wordCount > 200) completeness += 0.3;
@@ -75,9 +54,6 @@ function analyzeMarkdownFile(filePath) {
   };
 }
 
-/**
- * Determine staleness risk
- */
 function calculateStaleRisk(docUpdateTime, codeChangeTime) {
   if (!codeChangeTime) return 'none';
 
@@ -95,19 +71,14 @@ function calculateStaleRisk(docUpdateTime, codeChangeTime) {
   return 'low';
 }
 
-/**
- * Main analysis function
- */
 function analyzeDocState() {
   console.log('📊 Analyzing documentation state...\n');
 
-  // Check if docs directory exists
   if (!fs.existsSync(DOCS_DIR)) {
     console.error(`❌ Documentation directory not found: ${DOCS_DIR}`);
     process.exit(1);
   }
 
-  // Load Overlays
   let codePointers = {};
   if (fs.existsSync(CODE_POINTERS_FILE)) {
     codePointers = JSON.parse(projectFs.readFileSync(CODE_POINTERS_FILE, 'utf-8'));
@@ -119,7 +90,6 @@ function analyzeDocState() {
     relationships = JSON.parse(projectFs.readFileSync(RELATIONSHIPS_FILE, 'utf-8'));
   }
 
-  // Invert Code Pointers to get Doc -> Sources
   const docToSources = {};
   for (const [key, data] of Object.entries(pointerEntries)) {
     const [docFile] = key.split('#');
@@ -129,7 +99,6 @@ function analyzeDocState() {
     }
   }
 
-  // Get all markdown files
   const files = projectFs.readdirSync(DOCS_DIR)
     .filter(f => f.endsWith('.md') && f !== 'INDEX.md')
     .map(f => path.join(DOCS_DIR, f));
@@ -150,7 +119,6 @@ function analyzeDocState() {
     priorities: []
   };
 
-  // Analyze each file
   for (const filePath of files) {
     const relativePath = path.relative(ROOT_DIR, filePath);
     const fileName = path.basename(filePath);
@@ -158,7 +126,6 @@ function analyzeDocState() {
     const lastUpdated = getFileModTime(filePath);
     const analysis = analyzeMarkdownFile(filePath);
 
-    // Get linked code files
     const linkedFiles = docToSources[fileName] || [];
     let lastCodeChange = null;
 
@@ -196,7 +163,6 @@ function analyzeDocState() {
       staleRisk
     };
 
-    // Add to priorities if needs attention
     if (analysis.completeness < 0.7) {
       state.priorities.push({
         file: relativePath,
@@ -216,17 +182,14 @@ function analyzeDocState() {
     }
   }
 
-  // Calculate Coverage (Files documented / Total source files)
   const docsWithPointers = Object.keys(docToSources).length;
   state.metrics.coverage_percentage = files.length > 0
     ? Math.round((docsWithPointers / files.length) * 100)
     : 0;
 
-  // Sort priorities by impact
   const impactOrder = { critical: 0, high: 1, medium: 2, low: 3 };
   state.priorities.sort((a, b) => impactOrder[a.impact] - impactOrder[b.impact]);
 
-  // Write output
   projectFs.writeFileSync(OUTPUT_FILE, JSON.stringify(state, null, 2));
 
   console.log(`✓ Analyzed ${files.length} documentation files`);
@@ -238,7 +201,6 @@ function analyzeDocState() {
   console.log(`\n✓ DOC_STATE.json generated: ${OUTPUT_FILE}`);
 }
 
-// Run analysis
 try {
   analyzeDocState();
 } catch (error) {

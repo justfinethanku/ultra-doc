@@ -1,11 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Generate Human Doc
- * Translates machine-optimized documentation (context_for_llms)
- * into human-readable documentation (context_for_humans).
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';

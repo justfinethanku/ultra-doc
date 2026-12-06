@@ -1,10 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Add Code Pointers
- * Creates CODE_POINTERS.json mapping documentation sections to source files
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
@@ -22,7 +17,6 @@ function findSourceFiles() {
   const excludeDirs = ['node_modules', 'dist', 'build', '.git', 'coverage', '__pycache__'];
 
   try {
-    // Use git ls-files if in a git repo for better performance
     const gitFiles = execSync('git ls-files 2>/dev/null || true', { encoding: 'utf-8' })
       .split('\n')
       .filter(f => f && sourceExtensions.some(ext => f.endsWith(ext)))
@@ -32,10 +26,8 @@ function findSourceFiles() {
       return gitFiles;
     }
   } catch (e) {
-    // Fall back to directory scan
   }
 
-  // Fallback: scan directories
   const files = [];
 
   function scan(dir) {
@@ -67,24 +59,20 @@ function extractCodeReferences(content) {
   const classPattern = /class\s+(\w+)/g;
   const functionPattern = /(?:function|def|fn)\s+(\w+)/g;
 
-  // Extract from code blocks
   let match;
   while ((match = codeBlockPattern.exec(content)) !== null) {
     const codeBlock = match[1];
 
-    // Look for file paths in imports
     let pathMatch;
     while ((pathMatch = filePathPattern.exec(codeBlock)) !== null) {
       references.push({ type: 'import', value: pathMatch[1] });
     }
 
-    // Look for class names
     let classMatch;
     while ((classMatch = classPattern.exec(codeBlock)) !== null) {
       references.push({ type: 'class', value: classMatch[1] });
     }
 
-    // Look for function names
     let funcMatch;
     while ((funcMatch = functionPattern.exec(codeBlock)) !== null) {
       references.push({ type: 'function', value: funcMatch[1] });
@@ -99,7 +87,6 @@ function matchReferencesToFiles(references, sourceFiles) {
 
   for (const ref of references) {
     if (ref.type === 'import') {
-      // Try to match import paths to actual files
       const candidates = sourceFiles.filter(f =>
         f.includes(ref.value) ||
         path.basename(f, path.extname(f)) === path.basename(ref.value)
@@ -109,7 +96,6 @@ function matchReferencesToFiles(references, sourceFiles) {
         pointers.push({ file, reason: `imports ${ref.value}` });
       }
     } else if (ref.type === 'class' || ref.type === 'function') {
-      // Search source files for class/function definitions
       for (const file of sourceFiles) {
         try {
           const content = projectFs.readFileSync(file, 'utf-8');
@@ -119,7 +105,6 @@ function matchReferencesToFiles(references, sourceFiles) {
             pointers.push({ file, reason: `defines ${ref.type} ${ref.value}` });
           }
         } catch (e) {
-          // Skip files that can't be read
         }
       }
     }
