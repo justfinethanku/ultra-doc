@@ -1,10 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Check External Links
- * Validates external URLs in documentation
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
@@ -16,7 +11,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const CONTEXT_DIR = path.join(process.cwd(), 'context_for_llms');
-const TIMEOUT = 10000; // 10 seconds
+const TIMEOUT = 10000;
 const MAX_CONCURRENT = 5;
 
 function extractUrls(content) {
@@ -28,7 +23,6 @@ function extractUrls(content) {
     urls.add(match[2]);
   }
 
-  // Also check for bare URLs
   const bareUrlPattern = /(?:^|\s)(https?:\/\/[^\s]+)/g;
   while ((match = bareUrlPattern.exec(content)) !== null) {
     urls.add(match[1]);
@@ -56,7 +50,6 @@ function checkUrl(url) {
           resolve({ url, status: 'error', code: res.statusCode });
         }
 
-        // Consume response to free memory
         res.resume();
       });
 
@@ -85,7 +78,6 @@ async function checkUrlsBatch(urls) {
     const batchResults = await Promise.all(batch.map(url => checkUrl(url)));
     results.push(...batchResults);
 
-    // Progress indicator
     process.stdout.write(`\rChecking URLs: ${Math.min(i + MAX_CONCURRENT, urls.length)}/${urls.length}`);
   }
 
@@ -100,9 +92,8 @@ async function checkExternalLinks() {
   }
 
   const files = projectFs.readdirSync(CONTEXT_DIR).filter(f => f.endsWith('.md'));
-  const allUrls = new Map(); // url -> [files]
+  const allUrls = new Map();
 
-  // Collect all URLs
   for (const file of files) {
     const filePath = path.join(CONTEXT_DIR, file);
     const content = projectFs.readFileSync(filePath, 'utf-8');
@@ -127,20 +118,17 @@ async function checkExternalLinks() {
 
   const results = await checkUrlsBatch(uniqueUrls);
 
-  // Categorize results
   const ok = results.filter(r => r.status === 'ok');
   const errors = results.filter(r => r.status === 'error');
   const timeouts = results.filter(r => r.status === 'timeout');
   const redirects = results.filter(r => r.status === 'redirect');
 
-  // Print summary
   console.log(`\n📊 Summary:`);
   console.log(`  ✓ OK: ${ok.length}`);
   console.log(`  ↻ Redirects: ${redirects.length}`);
   console.log(`  ✗ Errors: ${errors.length}`);
   console.log(`  ⏱ Timeouts: ${timeouts.length}`);
 
-  // Print issues
   if (errors.length > 0) {
     console.log(`\n❌ Errors:\n`);
     for (const result of errors) {

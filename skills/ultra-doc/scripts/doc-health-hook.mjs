@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 
-// Claude Code PostToolUse input arrives as JSON on stdin, not command arguments.
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { spawnSync } from 'child_process';
@@ -28,8 +27,6 @@ function check(input) {
     throw new Error('PostToolUse requires absolute cwd and tool_input.file_path paths');
   }
 
-  // The analyzer supports top-level source Markdown only. Ignore generated
-  // indexes, nested docs, source code and files outside this working directory.
   const relative = path.relative(event.cwd, event.tool_input.file_path);
   if (path.dirname(relative) !== 'context_for_llms' ||
       !relative.endsWith('.md') || path.basename(relative) === 'INDEX.md') return;
@@ -38,13 +35,11 @@ function check(input) {
   try {
     if (!projectFs.statSync('.ultra-doc.config.json').isFile()) return;
   } catch (error) {
-    if (error.code === 'ENOENT') return; // Installation never initializes projects.
+    if (error.code === 'ENOENT') return;
     throw error;
   }
   if (!projectFs.statSync(relative).isFile()) throw new Error(`${relative} is not a regular file`);
 
-  // Run the existing lightweight health analyzer, never the interactive/full
-  // sync orchestrator. Its project I/O also goes through project-fs.mjs.
   const result = spawnSync(process.execPath, [path.join(scripts, 'analyze-doc-state.mjs')], {
     cwd: event.cwd,
     encoding: 'utf8',

@@ -1,14 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Sync Doc Metadata
- * Orchestrates metadata updates for documentation:
- * 1. Identifies changed files via git
- * 2. Updates timestamps only for changed files
- * 3. Regenerates indexes (sections, LLM index)
- * 4. Runs linter
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
@@ -23,7 +14,6 @@ const TIMESTAMP_PATTERN = /^(Last Updated|Updated):\s*.*/m;
 
 function getChangedFiles() {
     try {
-        // Get changed files relative to HEAD (staged and unstaged)
         const output = execFileSync('git', ['diff', '--name-only', '-z', 'HEAD'], { encoding: 'utf-8' });
         return output.split('\0')
             .filter(Boolean)
@@ -49,7 +39,6 @@ function updateFileTimestamp(filePath) {
             updated = true;
         }
     } else {
-        // Add timestamp
         const lines = content.split('\n');
         let insertIndex = 0;
         if (lines[0] === '---') {
@@ -74,7 +63,6 @@ function runScript(scriptName) {
         throw new Error(`Required script not found: ${scriptName}`);
     }
     console.log(`\n▶ Running ${scriptName}...`);
-    // Each stage consumes the previous stage's output. A partial sync is a failure.
     execFileSync(process.execPath, [scriptPath], { stdio: 'inherit' });
 }
 
@@ -114,13 +102,11 @@ function verifyParity() {
 function syncMetadata() {
     console.log('🔄 Syncing Documentation Metadata...\n');
 
-    // 1. Identify changed files
     const changedFiles = getChangedFiles();
 
     if (changedFiles.length > 0) {
         console.log(`Found ${changedFiles.length} changed documentation file(s).`);
 
-        // 2. Update timestamps
         console.log('\nUpdating timestamps...');
         let updatedCount = 0;
         for (const file of changedFiles) {
@@ -134,7 +120,6 @@ function syncMetadata() {
         console.log('No changed documentation files detected via git.');
     }
 
-    // 3. Finish machine-doc mutations before deriving overlays or translations.
     runScript('autofix-linting.mjs');
     const previousSkipParity = process.env.ULTRA_DOC_SKIP_PARITY;
     try {
@@ -145,22 +130,18 @@ function syncMetadata() {
         else process.env.ULTRA_DOC_SKIP_PARITY = previousSkipParity;
     }
 
-    // 4. Index final content, including the digest created by linting.
     runScript('generate-section-index.mjs');
     runScript('generate-code-pointers.mjs');
     runScript('render-relationships.mjs');
     runScript('generate-llm-index.mjs');
 
-    // 5. Regenerate Human Docs post-lint (captures updated digests)
     runScript('generate-human-doc.mjs');
 
-    // 6. Verify Parity
     if (!verifyParity()) {
         console.error('\n❌ Sync failed due to parity mismatch.');
         process.exit(1);
     }
 
-    // 7. Reporting
     runScript('generate-changelog.mjs');
     runScript('generate-report.mjs');
 

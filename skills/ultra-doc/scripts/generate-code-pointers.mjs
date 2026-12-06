@@ -1,11 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Generate Code Pointers
- * Scans machine docs for inline file references and maps them to doc sections.
- * Produces CODE_POINTERS.json consumed by analyze-doc-state + validate-accuracy.
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';

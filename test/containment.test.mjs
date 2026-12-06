@@ -5,7 +5,6 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
 
-// Override only for running these same regressions against an archived baseline.
 const scripts = process.env.ULTRA_DOC_TEST_SCRIPTS || path.resolve(
   path.dirname(fileURLToPath(import.meta.url)), '../skills/ultra-doc/scripts');
 const sentinel = '# Outside sentinel  \n\nLast Updated: 2000-01-01\n\n### Keep me  \n';
@@ -108,8 +107,6 @@ test('orchestrator quick sync skips a symlinked document', (root, outside) => {
   assert.match(result.stderr, /Skipping unsafe project entry.*linked\.md.*symlink/);
 });
 
-// Each JSON/report/document output gets its own fixture. Existing JSON state is
-// valid so the old code actually reaches its read-modify-write operation.
 const outputs = [
   ['analyze-doc-state.mjs', 'context_for_llms/DOC_STATE.json'],
   ['analyze-coverage.mjs', 'context_for_llms/COVERAGE.json'],

@@ -1,12 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * analyze-coverage.mjs
- *
- * Analyzes code coverage by documentation
- * Identifies which code files are documented vs undocumented
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
@@ -16,20 +9,14 @@ import { execSync } from 'child_process';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Configuration
 const DOCS_DIR = path.join(process.cwd(), 'context_for_llms');
 const CODE_POINTERS_FILE = path.join(DOCS_DIR, 'CODE_POINTERS.json');
 const OUTPUT_FILE = path.join(DOCS_DIR, 'COVERAGE.json');
 
-// Common source directories to scan
 const SOURCE_DIRS = ['src', 'lib', 'app', 'packages'];
 
-// File extensions to analyze
 const CODE_EXTENSIONS = ['.js', '.ts', '.jsx', '.tsx', '.py', '.go', '.rs', '.java'];
 
-/**
- * Check if git is available and we're in a git repo
- */
 function isGitRepo() {
   try {
     execSync('git rev-parse --is-inside-work-tree', { stdio: 'ignore' });
@@ -39,9 +26,6 @@ function isGitRepo() {
   }
 }
 
-/**
- * Get all tracked files using git
- */
 function getGitFiles() {
   try {
     const output = execSync('git ls-files', { encoding: 'utf-8' });
@@ -51,9 +35,6 @@ function getGitFiles() {
   }
 }
 
-/**
- * Recursively get files from directory
- */
 function getFilesRecursive(dir, fileList = []) {
   if (!fs.existsSync(dir)) return fileList;
 
@@ -64,7 +45,6 @@ function getFilesRecursive(dir, fileList = []) {
     const stats = projectFs.statSync(filePath);
 
     if (stats.isDirectory()) {
-      // Skip node_modules, .git, dist, build, etc.
       if (!['node_modules', '.git', 'dist', 'build', 'out', '.next', 'coverage'].includes(file)) {
         getFilesRecursive(filePath, fileList);
       }
@@ -76,13 +56,9 @@ function getFilesRecursive(dir, fileList = []) {
   return fileList;
 }
 
-/**
- * Get all code files to analyze
- */
 function getAllCodeFiles() {
   let allFiles = [];
 
-  // Try git first
   if (isGitRepo()) {
     const gitFiles = getGitFiles();
     if (gitFiles) {
@@ -90,7 +66,6 @@ function getAllCodeFiles() {
     }
   }
 
-  // Fallback to filesystem scan
   if (allFiles.length === 0) {
     for (const dir of SOURCE_DIRS) {
       const dirPath = path.join(process.cwd(), dir);
@@ -100,16 +75,12 @@ function getAllCodeFiles() {
     }
   }
 
-  // Filter to only code files
   return allFiles.filter(f => {
     const ext = path.extname(f);
     return CODE_EXTENSIONS.includes(ext) && projectFs.isFileSync(f);
   });
 }
 
-/**
- * Count usage of a file (how many times it's imported)
- */
 function countFileUsage(filePath, allFiles) {
   const fileName = path.basename(filePath, path.extname(filePath));
   const relativePath = path.relative(process.cwd(), filePath);
@@ -120,7 +91,6 @@ function countFileUsage(filePath, allFiles) {
     try {
       const content = projectFs.readFileSync(file, 'utf-8');
 
-      // Check for various import patterns
       const patterns = [
         new RegExp(`from ['"].*${fileName}['"]`, 'g'),
         new RegExp(`require\\(['"].*${fileName}['"]\\)`, 'g'),
@@ -135,35 +105,28 @@ function countFileUsage(filePath, allFiles) {
         }
       }
     } catch {
-      // Skip files that can't be read
     }
   }
 
   return usageCount;
 }
 
-/**
- * Parse exports from a file (simple heuristic)
- */
 function parseExports(filePath) {
   const ext = path.extname(filePath);
   const content = projectFs.readFileSync(filePath, 'utf-8');
   const exports = [];
 
   if (ext === '.js' || ext === '.jsx' || ext === '.ts' || ext === '.tsx') {
-    // Named exports: export function foo()
     const namedExports = content.match(/export\s+(function|const|let|var|class)\s+(\w+)/g) || [];
     for (const exp of namedExports) {
       const match = exp.match(/export\s+(?:function|const|let|var|class)\s+(\w+)/);
       if (match) exports.push(match[1]);
     }
 
-    // Default export
     if (content.includes('export default')) {
       exports.push('default');
     }
   } else if (ext === '.py') {
-    // Python functions and classes
     const defs = content.match(/^def\s+(\w+)/gm) || [];
     const classes = content.match(/^class\s+(\w+)/gm) || [];
 
@@ -181,19 +144,14 @@ function parseExports(filePath) {
   return exports;
 }
 
-/**
- * Main coverage analysis function
- */
 function analyzeCoverage() {
   console.log('📊 Analyzing code coverage...\n');
 
-  // Load CODE_POINTERS.json if it exists
   let codePointers = {};
   if (fs.existsSync(CODE_POINTERS_FILE)) {
     codePointers = JSON.parse(projectFs.readFileSync(CODE_POINTERS_FILE, 'utf-8'));
   }
 
-  // Get documented files from CODE_POINTERS
   const documentedFiles = new Set();
   for (const value of Object.values(codePointers)) {
     if (value.files) {
@@ -203,7 +161,6 @@ function analyzeCoverage() {
     }
   }
 
-  // Get all code files
   const allCodeFiles = getAllCodeFiles();
   console.log(`Found ${allCodeFiles.length} code files`);
 
@@ -223,7 +180,6 @@ function analyzeCoverage() {
   for (const filePath of allCodeFiles) {
     const relativePath = path.relative(process.cwd(), filePath);
 
-    // Check if file is documented
     const isDocumented = documentedFiles.has(relativePath) ||
                          documentedFiles.has(filePath) ||
                          Array.from(documentedFiles).some(d => d.includes(path.basename(filePath)));
@@ -234,11 +190,9 @@ function analyzeCoverage() {
     } else {
       coverage.coverage_stats.undocumented_files++;
 
-      // Get exports and usage count
       const exports = parseExports(filePath);
       const usageCount = countFileUsage(filePath, allCodeFiles);
 
-      // Determine priority
       let priority = 'low';
       if (usageCount > 10) priority = 'high';
       else if (usageCount > 5) priority = 'medium';
@@ -254,7 +208,6 @@ function analyzeCoverage() {
     }
   }
 
-  // Sort undocumented by priority and usage
   coverage.undocumented.sort((a, b) => {
     const priorityOrder = { high: 0, medium: 1, low: 2 };
     const priorityDiff = priorityOrder[a.priority] - priorityOrder[b.priority];
@@ -262,13 +215,11 @@ function analyzeCoverage() {
     return b.usage_count - a.usage_count;
   });
 
-  // Calculate coverage percentage
   if (coverage.coverage_stats.total_files > 0) {
     coverage.coverage_stats.coverage_percentage =
       Math.round((coverage.coverage_stats.documented_files / coverage.coverage_stats.total_files) * 100) / 100;
   }
 
-  // Write output
   projectFs.writeFileSync(OUTPUT_FILE, JSON.stringify(coverage, null, 2));
 
   console.log(`\n✓ Coverage Analysis Complete:`);
@@ -279,9 +230,6 @@ function analyzeCoverage() {
   console.log(`\n✓ COVERAGE.json generated: ${OUTPUT_FILE}`);
 }
 
-/**
- * Detect file type from path
- */
 function detectFileType(filePath) {
   const fileName = path.basename(filePath).toLowerCase();
 
@@ -295,9 +243,6 @@ function detectFileType(filePath) {
   return 'module';
 }
 
-/**
- * Suggest where documentation should go
- */
 function suggestDocLocation(filePath) {
   const type = detectFileType(filePath);
 
@@ -313,7 +258,6 @@ function suggestDocLocation(filePath) {
   return locationMap[type] || 'context_for_llms/architecture.md';
 }
 
-// Run analysis
 try {
   analyzeCoverage();
 } catch (error) {

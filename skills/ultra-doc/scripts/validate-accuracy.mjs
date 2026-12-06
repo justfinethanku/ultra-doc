@@ -1,12 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * validate-accuracy.mjs
- *
- * Validates documentation accuracy by checking factual claims against code
- * Follows CODE_POINTERS.json links for targeted validation
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
@@ -15,38 +8,30 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Configuration
 const DOCS_DIR = path.join(process.cwd(), 'context_for_llms');
 const CODE_POINTERS_FILE = path.join(DOCS_DIR, 'CODE_POINTERS.json');
 const OUTPUT_FILE = path.join(DOCS_DIR, 'VALIDATION.json');
 
-/**
- * Extract file paths mentioned in documentation
- */
 function extractFilePaths(content) {
   const paths = [];
 
-  // Match various file path patterns
   const patterns = [
-    /`([^`]+\.(js|ts|jsx|tsx|py|go|rs|java|rb)(?::\d+)?)`/g,  // `src/file.js:12`
-    /\(([^)]+\.(js|ts|jsx|tsx|py|go|rs|java|rb))\)/g,          // (src/file.js)
-    /['"]([^'"]+\.(js|ts|jsx|tsx|py|go|rs|java|rb))['"]/g      // "src/file.js"
+    /`([^`]+\.(js|ts|jsx|tsx|py|go|rs|java|rb)(?::\d+)?)`/g,
+    /\(([^)]+\.(js|ts|jsx|tsx|py|go|rs|java|rb))\)/g,
+    /['"]([^'"]+\.(js|ts|jsx|tsx|py|go|rs|java|rb))['"]/g
   ];
 
   for (const pattern of patterns) {
     let match;
     while ((match = pattern.exec(content)) !== null) {
-      const filePath = match[1].split(':')[0]; // Remove line numbers
+      const filePath = match[1].split(':')[0];
       paths.push(filePath);
     }
   }
 
-  return [...new Set(paths)]; // Deduplicate
+  return [...new Set(paths)];
 }
 
-/**
- * Check if referenced files exist
- */
 function validateFilePaths(docFile, content) {
   const errors = [];
   const filePaths = extractFilePaths(content);
@@ -68,9 +53,6 @@ function validateFilePaths(docFile, content) {
   return errors;
 }
 
-/**
- * Extract code examples from documentation
- */
 function extractCodeExamples(content) {
   const examples = [];
   const codeBlockPattern = /```(\w+)?\n([\s\S]*?)```/g;
@@ -90,17 +72,12 @@ function extractCodeExamples(content) {
   return examples;
 }
 
-/**
- * Validate code examples for basic syntax issues
- */
 function validateCodeExamples(docFile, content) {
   const errors = [];
   const examples = extractCodeExamples(content);
 
   for (const example of examples) {
-    // Check for common issues
     if (example.language === 'javascript' || example.language === 'typescript') {
-      // Check for unmatched braces
       const openBraces = (example.code.match(/{/g) || []).length;
       const closeBraces = (example.code.match(/}/g) || []).length;
 
@@ -115,7 +92,6 @@ function validateCodeExamples(docFile, content) {
         });
       }
 
-      // Check for common deprecated patterns
       if (example.code.includes('app.start(')) {
         errors.push({
           docFile,
@@ -133,9 +109,6 @@ function validateCodeExamples(docFile, content) {
   return errors;
 }
 
-/**
- * Validate documentation via CODE_POINTERS links
- */
 function validateViaCodePointers(codePointers) {
   const errors = [];
 
@@ -147,7 +120,6 @@ function validateViaCodePointers(codePointers) {
     for (const codeFile of value.files) {
       const fullPath = path.join(process.cwd(), codeFile);
 
-      // Check if linked file exists
       if (!fs.existsSync(fullPath)) {
         errors.push({
           docFile,
@@ -160,7 +132,6 @@ function validateViaCodePointers(codePointers) {
         continue;
       }
 
-      // Check if file was modified recently (potential staleness)
       const stats = projectFs.statSync(fullPath);
       const modTime = stats.mtime;
       const now = new Date();
@@ -191,19 +162,14 @@ function validateViaCodePointers(codePointers) {
   return errors;
 }
 
-/**
- * Main validation function
- */
 function validateAccuracy() {
   console.log('📊 Validating documentation accuracy...\n');
 
-  // Check if docs directory exists
   if (!fs.existsSync(DOCS_DIR)) {
     console.error(`❌ Documentation directory not found: ${DOCS_DIR}`);
     process.exit(1);
   }
 
-  // Load CODE_POINTERS.json if it exists
   let codePointers = {};
   if (fs.existsSync(CODE_POINTERS_FILE)) {
     const overlay = JSON.parse(projectFs.readFileSync(CODE_POINTERS_FILE, 'utf-8'));
@@ -224,32 +190,25 @@ function validateAccuracy() {
     info: []
   };
 
-  // Validate via CODE_POINTERS links
   const codePointerErrors = validateViaCodePointers(codePointers);
   validation.errors.push(...codePointerErrors.filter(e => e.severity === 'error'));
   validation.warnings.push(...codePointerErrors.filter(e => e.severity === 'warning'));
 
-  // Get all markdown files
   const files = projectFs.readdirSync(DOCS_DIR)
     .filter(f => f.endsWith('.md'))
     .map(f => path.join(DOCS_DIR, f));
 
-  // Checks are per document; a document can have several distinct diagnostics.
-  // Include pointer-only documents so broken links cannot yield 100% with no docs.
   const checkedDocs = new Set(Object.entries(codePointers)
     .filter(([, value]) => Array.isArray(value.files))
     .map(([key]) => path.basename(key.split('#')[0])));
 
-  // Validate each file
   for (const filePath of files) {
     const relativePath = path.relative(process.cwd(), filePath);
     const content = projectFs.readFileSync(filePath, 'utf-8');
 
-    // Validate file paths
     const filePathErrors = validateFilePaths(relativePath, content);
     validation.errors.push(...filePathErrors);
 
-    // Validate code examples
     const codeExampleErrors = validateCodeExamples(relativePath, content);
     validation.warnings.push(...codeExampleErrors.filter(e => e.severity === 'warning'));
     validation.errors.push(...codeExampleErrors.filter(e => e.severity === 'error'));
@@ -257,7 +216,6 @@ function validateAccuracy() {
     checkedDocs.add(path.basename(filePath));
   }
 
-  // Calculate results
   validation.validation_results.total_checks = checkedDocs.size;
   validation.validation_results.failed = new Set(validation.errors.map(error => path.basename(error.docFile))).size;
   validation.validation_results.warnings = validation.warnings.length;
@@ -269,7 +227,6 @@ function validateAccuracy() {
       validation.validation_results.passed / validation.validation_results.total_checks;
   }
 
-  // Write output
   projectFs.writeFileSync(OUTPUT_FILE, JSON.stringify(validation, null, 2));
 
   console.log(`✓ Validation Complete:`);
@@ -286,7 +243,6 @@ function validateAccuracy() {
   }
 }
 
-// Run validation
 try {
   validateAccuracy();
 } catch (error) {

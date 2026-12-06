@@ -1,10 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Generate Report
- * Creates a human-friendly summary of documentation status.
- */
-
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
@@ -41,7 +36,6 @@ function getLastChangelog() {
 
     const lastFile = files[0];
     const content = projectFs.readFileSync(path.join(CHANGELOG_DIR, lastFile), 'utf-8');
-    // Extract first few lines or just link to it
     return `[${lastFile}](../changelog/${lastFile})\n\n${content.split('\n').slice(0, 10).join('\n')}...`;
 }
 
