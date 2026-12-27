@@ -142,8 +142,10 @@ Accuracy validation runs after metadata sync. Review the exit code and
 `VALIDATION.json`; the metadata stage's `Sync Complete` message alone does not
 mean the later validation passed.
 
-The scripts scan top-level Markdown in `context_for_llms/`. Inline backtick
-references to `.mjs`, `.js`, `.ts`, `.md`, and `.json` files become code pointers.
+The scripts scan top-level Markdown in `context_for_llms/`. Put inline backtick
+references to `.mjs`, `.js`, `.ts`, `.md`, and `.json` files in the body of a
+section under a Markdown heading such as `## Source`. The pointer generator
+skips text before the first heading and files without headings.
 The generated pointer file contains a `pointers` object; consumers also accept
 the older flat mapping. For accurate references, use paths relative to the
 **target project**, not the plugin installation.
