@@ -41,6 +41,20 @@ function install(root) {
   return target;
 }
 
+test('the humanizer converts CRLF guides and preserves heading-free imports', root => {
+  const docs = path.join(root, 'context_for_llms');
+  const human = file => fs.readFileSync(path.join(root, 'context_for_humans', file), 'utf8');
+  const guide = '# Guide\r\n\r\nStart here.\r\n\r\n## Usage\r\n\r\nSee `src/example.js`.\r\n';
+  fs.writeFileSync(path.join(docs, 'guide.md'), guide);
+  fs.writeFileSync(path.join(docs, 'CLAUDE.md'), '@../AGENTS.md\r\n');
+  const result = run(path.join(scripts, 'generate-human-doc.mjs'), root);
+  assert.strictEqual(result.status, 0, result.stderr);
+  assert.strictEqual(human('CLAUDE.md'), '@../AGENTS.md\r\n');
+  const overview = human('guide.md');
+  assert(overview.includes('# Guide – Human Overview\n\n> Start here.'), 'missing CRLF title or summary');
+  assert(overview.includes('**Key files referenced:** `src/example.js`'), 'missing section file callout');
+});
+
 test('one sync indexes the final autofixed content and new lint digest', root => {
   const result = run(path.join(scripts, 'sync-doc-metadata.mjs'), root);
   assert.strictEqual(result.status, 0, result.stderr);
