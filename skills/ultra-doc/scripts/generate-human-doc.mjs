@@ -20,7 +20,7 @@ function getTimestamp(filePath) {
 }
 
 function extractSections(content) {
-    const lines = content.split('\n');
+    const lines = content.split(/\r?\n/);
     const sections = [];
     let current = null;
 
