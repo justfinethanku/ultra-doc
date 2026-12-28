@@ -59,14 +59,14 @@ function addCodeBlockLanguages(content) {
   const lines = content.split('\n');
   let start = null;
 
-  for (const { index, unlabeledBackticks, closesFence } of markdownLines(lines)) {
-    if (unlabeledBackticks) start = index;
+  for (const { index, openingMarker, unlabeledBackticks, closesFence } of markdownLines(lines)) {
+    if (openingMarker) start = unlabeledBackticks ? { index, marker: openingMarker } : null;
     if (!closesFence || start === null) continue;
 
-    const detectedLang = detectLanguage(lines.slice(start + 1, index).join('\n'));
+    const detectedLang = detectLanguage(lines.slice(start.index + 1, index).join('\n').trimStart());
     if (detectedLang) {
-      const marker = lines[start].trim();
-      lines[start] = lines[start].replace(marker, marker + detectedLang);
+      const { marker } = start;
+      lines[start.index] = lines[start.index].replace(marker, marker + detectedLang);
       fixes.fixDetails.push({
         type: 'code-block-language',
         description: `Added language tag: ${detectedLang}`,

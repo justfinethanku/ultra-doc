@@ -173,6 +173,42 @@ test('language checks distinguish closing fences from unlabeled openings', root 
   ]);
 });
 
+test('language inference keeps list and BOM closers separate from the next tagged block', root => {
+  const guide = path.join(root, 'context_for_llms/guide.md');
+  const next = ['', '```bash', 'npm test', '```', ''];
+  for (const [lines, opening] of [
+    [['- Demo', '', '    ```', '    const a = 1;', '  ```'], 2],
+    [['- ```', '  const a = 1;', '  ```'], 0],
+    [['1. Outer', '   - Child', '     ```', '     const a = 1;', '     ````'], 2],
+    [['-\t```', '\tconst a = 1;', '\t```'], 0],
+    [['\uFEFF```', 'const a = 1;', '```'], 0]
+  ]) {
+    fs.writeFileSync(guide, [...lines, ...next].join('\n'));
+    const lint = run(path.join(scripts, 'lint-documentation.mjs'), root, { ULTRA_DOC_SKIP_PARITY: '1' });
+    assert.strictEqual(lint.status, 0, lint.stderr);
+    assert.deepStrictEqual(lint.stdout.match(/Line \d+: .*\[code-block-language\]/g), [
+      `Line ${opening + 1}: Code block missing language identifier [code-block-language]`
+    ]);
+    const fix = run(path.join(scripts, 'autofix-linting.mjs'), root);
+    assert.strictEqual(fix.status, 0, fix.stderr);
+    lines[opening] += 'javascript';
+    assert.strictEqual(fs.readFileSync(guide, 'utf8'), [...lines, ...next].join('\n'));
+  }
+});
+
+test('an unclosed list fence does not borrow the next block or swallow a heading', root => {
+  const guide = path.join(root, 'context_for_llms/guide.md');
+  const guideText = [
+    '- ```', '  const a = 1;', '', '# Outside', '',
+    '```bash', 'npm test', '```', '', '- ```', '  npm test', '  ```'
+  ];
+  fs.writeFileSync(guide, guideText.join('\n'));
+  const fix = run(path.join(scripts, 'autofix-linting.mjs'), root);
+  assert.strictEqual(fix.status, 0, fix.stderr);
+  guideText[9] = '- ```bash';
+  assert.strictEqual(fs.readFileSync(guide, 'utf8'), guideText.join('\n'));
+});
+
 test('language autofix keeps CRLF and leaves unfinished examples untouched', root => {
   const guide = path.join(root, 'context_for_llms/guide.md');
   const lines = ['  ```', 'npm test', '  ```', '', '```', 'npm test'];
