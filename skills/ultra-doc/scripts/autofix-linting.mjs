@@ -56,40 +56,28 @@ function fixHeadingStructure(content) {
 }
 
 function addCodeBlockLanguages(content) {
-  let fixed = content;
-  let madeChanges = false;
+  const lines = content.split('\n');
+  let start = null;
 
-  const pattern = /```\n([\s\S]*?)```/g;
-  const matches = [];
-  let match;
+  for (const { index, unlabeledBackticks, closesFence } of markdownLines(lines)) {
+    if (unlabeledBackticks) start = index;
+    if (!closesFence || start === null) continue;
 
-  while ((match = pattern.exec(content)) !== null) {
-    matches.push({
-      fullMatch: match[0],
-      code: match[1],
-      index: match.index
-    });
-  }
-
-  for (const m of matches.reverse()) {
-    const detectedLang = detectLanguage(m.code);
-
+    const detectedLang = detectLanguage(lines.slice(start + 1, index).join('\n'));
     if (detectedLang) {
-      const replacement = `\`\`\`${detectedLang}\n${m.code}\`\`\``;
-      fixed = fixed.substring(0, m.index) + replacement + fixed.substring(m.index + m.fullMatch.length);
-
+      const marker = lines[start].trim();
+      lines[start] = lines[start].replace(marker, marker + detectedLang);
       fixes.fixDetails.push({
         type: 'code-block-language',
         description: `Added language tag: ${detectedLang}`,
-        before: '```',
-        after: `\`\`\`${detectedLang}`
+        before: marker,
+        after: marker + detectedLang
       });
-
-      madeChanges = true;
     }
+    start = null;
   }
 
-  return madeChanges ? fixed : content;
+  return lines.join('\n');
 }
 
 function detectLanguage(code) {
