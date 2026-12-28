@@ -17,11 +17,11 @@ if (!fs.existsSync(CHANGELOG_DIR)) {
 
 function getChangedFiles() {
     try {
-        const tracked = execSync('git diff --name-only HEAD', { encoding: 'utf-8' })
-            .split('\n')
+        const tracked = execSync('git diff --name-only -z HEAD', { encoding: 'utf-8' })
+            .split('\0')
             .filter(Boolean);
-        const untracked = execSync('git ls-files --others --exclude-standard', { encoding: 'utf-8' })
-            .split('\n')
+        const untracked = execSync('git ls-files --others --exclude-standard -z', { encoding: 'utf-8' })
+            .split('\0')
             .filter(Boolean);
 
         return [...new Set([...tracked, ...untracked])]
@@ -56,7 +56,8 @@ function generateChangelog() {
     content += `**Files Changed:**\n`;
 
     for (const file of changedFiles) {
-        content += `- \`${file}\`\n`;
+        const displayPath = JSON.stringify(file).slice(1, -1);
+        content += `- \`${displayPath}\`\n`;
     }
 
     content += '\n---\n';
