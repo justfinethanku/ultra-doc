@@ -261,6 +261,28 @@ test('list autofix counts and rewrites only prose markers around fenced YAML', r
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(docs, 'AUTOFIX_REPORT.json'))).totalFixes, 0);
 });
 
+test('changing a list marker keeps code and literal YAML indentation', root => {
+  const docs = path.join(root, 'context_for_llms');
+  const prefix = '* turn\n* signal\n* coast\n\n~~~yaml\nroutes:\n  - east\n  - west\n~~~\n\n';
+  const items = [
+    '     echo **north**  ',
+    '\t\techo **north**',
+    '   Execute\n\n        echo north\n        - literal  ',
+    ' ~~~yaml\n  - one\n  - two\n  ~~~',
+    '   ~~~yaml\n    body: |-\n      - literal\n      next\n    ~~~'
+  ];
+  items.forEach((item, i) => fs.writeFileSync(path.join(docs, i + '.md'), prefix + '-' + item));
+  const code = prefix + '    - retain verbatim  \n\t- literal';
+  fs.writeFileSync(path.join(docs, 'guide.md'), code);
+
+  const result = run(path.join(scripts, 'autofix-linting.mjs'), root);
+  assert.strictEqual(result.status, 0, result.stderr);
+  items.forEach((item, i) => {
+    assert.strictEqual(fs.readFileSync(path.join(docs, i + '.md'), 'utf8'), prefix + '*' + item);
+  });
+  assert.strictEqual(fs.readFileSync(path.join(docs, 'guide.md'), 'utf8'), code);
+});
+
 test('whitespace cleanup preserves trailing spaces in fenced literal values', root => {
   const guide = path.join(root, 'context_for_llms/guide.md');
   const block = '~~~yaml\r\nbody: |-\r\n  - keep these spaces  \r\n  next line\r\n~~~';
