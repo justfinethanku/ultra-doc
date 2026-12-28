@@ -37,6 +37,11 @@ menu action in a noninteractive process.
 
 ## Inspect generated output
 
+Heading checks and generators ignore heading-like text inside backtick and
+tilde fences. A shell comment such as `# Build` stays in its example. If a
+section is missing, check that the preceding fence ends with the same marker
+and at least as many characters as the opening fence.
+
 | Location | Contents and behavior |
 | --- | --- |
 | `context_for_llms/SECTIONS.json` | Section content and line ranges from top-level machine Markdown. |

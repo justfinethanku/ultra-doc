@@ -2,6 +2,7 @@
 
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
+import { markdownLines } from './markdown-fence.mjs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -22,9 +23,8 @@ function fixHeadingStructure(content) {
   let lastLevel = 0;
   let madeChanges = false;
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const headingMatch = line.match(/^(#{1,6})\s+(.+)$/);
+  for (const { index: i, line, fenced } of markdownLines(lines)) {
+    const headingMatch = !fenced && line.match(/^(#{1,6})\s+(.+)$/);
 
     if (headingMatch) {
       const level = headingMatch[1].length;
@@ -162,8 +162,15 @@ function normalizeListMarkers(content) {
 }
 
 function fixHeadingSpacing(content) {
-  const fixed = content.replace(/([^\n])\n(#{1,6}\s+)/g, '$1\n\n$2');
-  return fixed !== content ? fixed : content;
+  const lines = content.split('\n');
+  const spaced = [];
+  for (const { index, line, fenced } of markdownLines(lines)) {
+    if (!fenced && /^#{1,6}[ \t]+/.test(line) && index && lines[index - 1].trim()) {
+      spaced.push(lines[index - 1].endsWith('\r') ? '\r' : '');
+    }
+    spaced.push(line);
+  }
+  return spaced.join('\n');
 }
 
 function fixHeadingNormalization(content) {
@@ -171,11 +178,10 @@ function fixHeadingNormalization(content) {
   const fixedLines = [];
   let madeChanges = false;
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+  for (const { index: i, line, fenced } of markdownLines(lines)) {
     let newLine = line;
 
-    const boldMatch = line.match(/^\*\*([A-Za-z ]+):\*\*$/);
+    const boldMatch = !fenced && line.match(/^\*\*([A-Za-z ]+):\*\*$/);
     if (boldMatch) {
       newLine = `## ${boldMatch[1]}`;
       fixes.fixDetails.push({
@@ -188,7 +194,7 @@ function fixHeadingNormalization(content) {
       madeChanges = true;
     }
 
-    const h3Match = line.match(/^###\s+(.*File Structure.*)$/);
+    const h3Match = !fenced && line.match(/^###\s+(.*File Structure.*)$/);
     if (h3Match) {
       newLine = `## ${h3Match[1]}`;
       fixes.fixDetails.push({

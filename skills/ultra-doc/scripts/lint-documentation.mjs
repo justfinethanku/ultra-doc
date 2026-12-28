@@ -3,6 +3,7 @@
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
+import { markdownLines } from './markdown-fence.mjs';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -30,8 +31,9 @@ const RULES = {
       const lines = content.split('\n');
       const issues = [];
 
-      for (let i = 0; i < lines.length; i++) {
-        const match = lines[i].match(/^(#{1,6})\s+(.+)/);
+      for (const { index: i, line, fenced } of markdownLines(lines)) {
+        if (fenced) continue;
+        const match = line.match(/^(#{1,6})\s+(.+)/);
         if (match) {
           const level = match[1].length;
           const text = match[2];
@@ -134,8 +136,9 @@ const RULES = {
       const issues = [];
       const lines = content.split('\n');
 
-      for (let i = 0; i < lines.length; i++) {
-        const match = lines[i].match(/^(#{1,6})\s*$/);
+      for (const { index: i, line, fenced } of markdownLines(lines)) {
+        if (fenced) continue;
+        const match = line.match(/^(#{1,6})\s*$/);
         if (match) {
           issues.push({
             line: i + 1,
@@ -156,8 +159,9 @@ const RULES = {
       const headings = new Map();
       const lines = content.split('\n');
 
-      for (let i = 0; i < lines.length; i++) {
-        const match = lines[i].match(/^#{1,6}\s+(.+)/);
+      for (const { index: i, line, fenced } of markdownLines(lines)) {
+        if (fenced) continue;
+        const match = line.match(/^#{1,6}\s+(.+)/);
         if (match) {
           const text = match[1].toLowerCase().trim();
           if (headings.has(text)) {

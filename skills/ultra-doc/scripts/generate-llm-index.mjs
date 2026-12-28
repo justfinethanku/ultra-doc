@@ -3,6 +3,7 @@
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
+import { markdownLines } from './markdown-fence.mjs';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -100,8 +101,14 @@ This directory contains AI-optimized documentation for navigating and understand
     const stats = getFileStats(filePath);
     const fileContent = projectFs.readFileSync(filePath, 'utf-8');
 
-    const headingMatch = fileContent.match(/^#\s+(.+)/m);
-    const description = headingMatch ? headingMatch[1] : 'Documentation file';
+    let description = 'Documentation file';
+    for (const { line, fenced } of markdownLines(fileContent.split(/\r?\n/))) {
+      const title = !fenced && line.match(/^#\s+(.+)/);
+      if (title) {
+        description = title[1];
+        break;
+      }
+    }
 
     content += `### ${file}\n\n`;
     content += `**Description:** ${description}\n\n`;
