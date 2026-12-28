@@ -118,27 +118,37 @@ function detectLanguage(code) {
 function fixTrailingWhitespace(content) {
   const lines = content.split('\n');
   for (const { index, line, fenced } of markdownLines(lines)) {
-    if (!fenced) lines[index] = line.replace(/[ \t]+(?=\r?$)/, '');
+    if (fenced || /^(?: {4}| {0,3}\t)/.test(line)) continue;
+    if (/^ {0,3}(?:[-+*]|\d{1,9}[.)])(?: {5}|[ \t]*\t)/.test(line)) continue;
+    lines[index] = line.replace(/[ \t]+(?=\r?$)/, '');
   }
   return lines.join('\n');
+}
+
+function hasIndentedContinuation(lines, index) {
+  let next = index + 1;
+  while (next < lines.length && !lines[next].trim()) next++;
+  return /^[ \t]/.test(lines[next] || '');
 }
 
 function normalizeListMarkers(content) {
   const lines = content.split('\n');
   const markers = { '-': [], '*': [] };
-  const pattern = /^([ \t]*)([-*])[ \t]+(?=\S)/;
-  for (const { index, line, fenced } of markdownLines(lines)) {
-    if (fenced) continue;
+  const pattern = /^( {0,3})([-*])([ \t]+)(?=\S)/;
+  for (const { index, line, fenced, openingMarker } of markdownLines(lines)) {
+    if (fenced && !openingMarker) continue;
     const match = line.match(pattern);
-    if (match) markers[match[2]].push(index);
+    if (match) markers[match[2]].push({ index, indent: match[1], gap: match[3] });
   }
 
   const preferredMarker = markers['-'].length >= markers['*'].length ? '-' : '*';
   const changes = markers[preferredMarker === '-' ? '*' : '-'];
   if (!changes.length) return content;
 
-  for (const index of changes) {
-    lines[index] = lines[index].replace(pattern, `$1${preferredMarker} `);
+  for (const { index, indent, gap } of changes) {
+    const preserve = gap.length > 4 || gap.includes('\t') || hasIndentedContinuation(lines, index);
+    const rest = lines[index].slice(indent.length + 1 + gap.length);
+    lines[index] = indent + preferredMarker + (preserve ? gap : ' ') + rest;
   }
   fixes.fixDetails.push({
     type: 'list-markers',
