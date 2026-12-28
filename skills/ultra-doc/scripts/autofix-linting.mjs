@@ -128,37 +128,36 @@ function detectLanguage(code) {
 }
 
 function fixTrailingWhitespace(content) {
-  const fixed = content.replace(/[ \t]+$/gm, '');
-  return fixed !== content ? fixed : content;
+  const lines = content.split('\n');
+  for (const { index, line, fenced } of markdownLines(lines)) {
+    if (!fenced) lines[index] = line.replace(/[ \t]+(?=\r?$)/, '');
+  }
+  return lines.join('\n');
 }
 
 function normalizeListMarkers(content) {
   const lines = content.split('\n');
-  let madeChanges = false;
-
-  const dashCount = lines.filter(l => l.trim().match(/^-\s+/)).length;
-  const asteriskCount = lines.filter(l => l.trim().match(/^\*\s+/)).length;
-
-  const preferredMarker = dashCount >= asteriskCount ? '-' : '*';
-  const otherMarker = preferredMarker === '-' ? '\\*' : '-';
-
-  const pattern = new RegExp(`^(\\s*)${otherMarker}\\s+`, 'gm');
-
-  if (content.match(pattern)) {
-    const fixed = content.replace(pattern, `$1${preferredMarker} `);
-
-    if (fixed !== content) {
-      fixes.fixDetails.push({
-        type: 'list-markers',
-        description: `Normalized list markers to ${preferredMarker}`,
-        count: (content.match(pattern) || []).length
-      });
-      madeChanges = true;
-      return fixed;
-    }
+  const markers = { '-': [], '*': [] };
+  const pattern = /^([ \t]*)([-*])[ \t]+(?=\S)/;
+  for (const { index, line, fenced } of markdownLines(lines)) {
+    if (fenced) continue;
+    const match = line.match(pattern);
+    if (match) markers[match[2]].push(index);
   }
 
-  return content;
+  const preferredMarker = markers['-'].length >= markers['*'].length ? '-' : '*';
+  const changes = markers[preferredMarker === '-' ? '*' : '-'];
+  if (!changes.length) return content;
+
+  for (const index of changes) {
+    lines[index] = lines[index].replace(pattern, `$1${preferredMarker} `);
+  }
+  fixes.fixDetails.push({
+    type: 'list-markers',
+    description: `Normalized list markers to ${preferredMarker}`,
+    count: changes.length
+  });
+  return lines.join('\n');
 }
 
 function fixHeadingSpacing(content) {
