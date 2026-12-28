@@ -63,8 +63,8 @@ const RULES = {
       const issues = [];
       const lines = content.split('\n');
 
-      for (let i = 0; i < lines.length; i++) {
-        if (lines[i].startsWith('```') && lines[i].trim() === '```') {
+      for (const { index: i, unlabeledBackticks } of markdownLines(lines)) {
+        if (unlabeledBackticks) {
           issues.push({
             line: i + 1,
             message: 'Code block missing language identifier',

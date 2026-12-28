@@ -15,6 +15,10 @@ export function* markdownLines(lines) {
   for (const [index, line] of lines.entries()) {
     const before = fence;
     fence = nextFence(line, fence);
-    yield { index, line, fenced: Boolean(before || fence) };
+    yield {
+      index, line, fenced: Boolean(before || fence),
+      unlabeledBackticks: !before && fence?.[0] === '`' && line.trim() === fence,
+      closesFence: Boolean(before) && !fence
+    };
   }
 }

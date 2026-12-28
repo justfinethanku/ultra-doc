@@ -44,6 +44,10 @@ alone. Only bullets outside fences influence the choice of list marker.
 If a section is missing, check that the preceding fence ends with the same
 marker and at least as many characters as the opening fence.
 
+Lint reports missing language names on opening backtick fences. When a
+block has a matching closing fence, autofix can infer a language from the
+code between them. It leaves unfinished blocks and tilde fences untagged.
+
 | Location | Contents and behavior |
 | --- | --- |
 | `context_for_llms/SECTIONS.json` | Section content and line ranges from top-level machine Markdown. |

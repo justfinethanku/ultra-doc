@@ -150,6 +150,39 @@ test('one sync indexes the final autofixed content and new lint digest', root =>
   assert(index.includes('### CODE_POINTERS.json'), 'navigation must include overlays generated this run');
 });
 
+test('language checks distinguish closing fences from unlabeled openings', root => {
+  const docs = path.join(root, 'context_for_llms');
+  const guide = path.join(docs, 'guide.md');
+  const control = path.join(docs, 'control.md');
+  const tagged = [
+    '```js', 'let answer = 42;', '```', '', 'npm is a package manager.', '',
+    '```python', 'print(42)', '```', '',
+    '````md', '```', 'npm test', '```', '````', ''
+  ].join('\n');
+  fs.writeFileSync(guide, tagged);
+  fs.writeFileSync(control, '```\nnpm test\n```\n');
+
+  const lint = run(path.join(scripts, 'lint-documentation.mjs'), root, { ULTRA_DOC_SKIP_PARITY: '1' });
+  assert.strictEqual(lint.status, 0, lint.stderr);
+  const fix = run(path.join(scripts, 'autofix-linting.mjs'), root);
+  assert.strictEqual(fix.status, 0, fix.stderr);
+  assert.strictEqual(fs.readFileSync(control, 'utf8'), '```bash\nnpm test\n```\n');
+  assert.strictEqual(fs.readFileSync(guide, 'utf8'), tagged);
+  assert.deepStrictEqual(lint.stdout.match(/Line \d+: .*\[code-block-language\]/g), [
+    'Line 1: Code block missing language identifier [code-block-language]'
+  ]);
+});
+
+test('language autofix keeps CRLF and leaves unfinished examples untouched', root => {
+  const guide = path.join(root, 'context_for_llms/guide.md');
+  const lines = ['  ```', 'npm test', '  ```', '', '```', 'npm test'];
+  fs.writeFileSync(guide, lines.join('\r\n'));
+  const fix = run(path.join(scripts, 'autofix-linting.mjs'), root);
+  assert.strictEqual(fix.status, 0, fix.stderr);
+  lines[0] = '  ```bash';
+  assert.strictEqual(fs.readFileSync(guide, 'utf8'), lines.join('\r\n'));
+});
+
 test('heading autofixes ignore fenced examples and resume after the closing fence', root => {
   const guide = path.join(root, 'context_for_llms/guide.md');
   const examples = [
