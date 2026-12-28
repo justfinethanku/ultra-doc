@@ -15,12 +15,22 @@ if (!fs.existsSync(CHANGELOG_DIR)) {
     projectFs.mkdirSync(CHANGELOG_DIR, { recursive: true });
 }
 
+function formatGitPath(byteString) {
+    const bytes = Buffer.from(byteString, 'latin1');
+    const name = bytes.toString('utf8');
+    if (Buffer.from(name, 'utf8').equals(bytes)) {
+        return JSON.stringify(name).slice(1, -1);
+    }
+    return JSON.stringify(byteString).slice(1, -1)
+        .replace(/[\x80-\xff]/g, byte => '\\x' + byte.charCodeAt(0).toString(16));
+}
+
 function getChangedFiles() {
     try {
-        const tracked = execSync('git diff --name-only -z HEAD', { encoding: 'utf-8' })
+        const tracked = execSync('git diff --name-only -z HEAD', { encoding: 'latin1' })
             .split('\0')
             .filter(Boolean);
-        const untracked = execSync('git ls-files --others --exclude-standard -z', { encoding: 'utf-8' })
+        const untracked = execSync('git ls-files --others --exclude-standard -z', { encoding: 'latin1' })
             .split('\0')
             .filter(Boolean);
 
@@ -56,7 +66,7 @@ function generateChangelog() {
     content += `**Files Changed:**\n`;
 
     for (const file of changedFiles) {
-        const displayPath = JSON.stringify(file).slice(1, -1);
+        const displayPath = formatGitPath(file);
         content += `- \`${displayPath}\`\n`;
     }
 

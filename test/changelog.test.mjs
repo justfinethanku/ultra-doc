@@ -35,6 +35,14 @@ try {
     write('context_for_humans/行\\r\\n- extra.md', 'literal backslashes\n');
     expected.push('context_for_humans/行\\r\\n- extra.md', 'context_for_humans/行\\\\r\\\\n- extra.md');
   }
+  if (process.platform === 'linux') {
+    const prefix = 'context_for_llms/raw-';
+    const raw = Buffer.concat([Buffer.from(path.join(root, prefix)), Buffer.of(0xff), Buffer.from('.md')]);
+    fs.writeFileSync(raw, 'non-UTF-8 byte\n');
+    write(prefix + '\uFFFD.md', 'replacement character\n');
+    write(prefix + '\\xff.md', 'literal backslash\n');
+    expected.push(prefix + '\\\\xff.md', prefix + '\uFFFD.md', prefix + '\\xff.md');
+  }
 
   const dir = path.join(root, 'changelog');
   const generate = () => {

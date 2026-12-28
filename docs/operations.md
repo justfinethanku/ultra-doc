@@ -62,6 +62,10 @@ code between them. It leaves unfinished blocks and tilde fences untagged.
 | `context_for_llms/LINT_WARNINGS.md` | Lint warnings plus validation and parity snapshots. Errors make lint exit nonzero; warnings alone do not. A digest is written before either result. |
 | `context_for_humans/` | Generated top-level Markdown overviews, excluding `INDEX.md`. Parity compares file existence and modification times, not factual equivalence. |
 | `changelog/docs-YYYY-MM-DD.md` | Appended lists of changed documentation files detected through Git. No entry is created when no changes are detected. |
+
+The changelog displays valid UTF-8 names directly. If a path contains
+invalid UTF-8, it shows non-ASCII bytes as hex escapes such as `\xff`.
+A literal backslash appears as `\\`, so the two names stay distinct.
 | `reports/ultra-doc-summary.md` | Summary of the available artifacts. |
 
 The humanizer also writes prompt-debug text containing the full source document.
