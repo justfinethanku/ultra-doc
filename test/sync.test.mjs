@@ -167,6 +167,40 @@ test('heading autofixes ignore fenced examples and resume after the closing fenc
   ].join('\n'));
 });
 
+test('list autofix counts and rewrites only prose markers around fenced YAML', root => {
+  const docs = path.join(root, 'context_for_llms');
+  const guide = path.join(docs, 'guide.md');
+  const example = [
+    '* one', '* two', '* three', '', '```yaml', 'steps:', '  - build',
+    'text: |-', '  -   keep spaces', '  -', '  next line', '```', ''
+  ].join('\r\n');
+  fs.writeFileSync(guide, example);
+
+  const other = path.join(docs, 'other.md');
+  const scalar = '~~~yaml\ntext: |-\n  *   literal\n~~~';
+  fs.writeFileSync(other, `- one\n\n${scalar}\n\n  *   two\n*\n  next line`);
+
+  const result = run(path.join(scripts, 'autofix-linting.mjs'), root);
+  assert.strictEqual(result.status, 0, result.stderr);
+  assert.strictEqual(fs.readFileSync(guide, 'utf8'), example);
+  assert.strictEqual(fs.readFileSync(other, 'utf8'), `- one\n\n${scalar}\n\n  - two\n*\n  next line`);
+  const report = JSON.parse(fs.readFileSync(path.join(docs, 'AUTOFIX_REPORT.json')));
+  assert.deepStrictEqual(report.fixDetails.map(fix => [fix.type, fix.count]), [['list-markers', 1]]);
+
+  const repeat = run(path.join(scripts, 'autofix-linting.mjs'), root);
+  assert.strictEqual(repeat.status, 0, repeat.stderr);
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(docs, 'AUTOFIX_REPORT.json'))).totalFixes, 0);
+});
+
+test('whitespace cleanup preserves trailing spaces in fenced literal values', root => {
+  const guide = path.join(root, 'context_for_llms/guide.md');
+  const block = '~~~yaml\r\nbody: |-\r\n  - keep these spaces  \r\n  next line\r\n~~~';
+  fs.writeFileSync(guide, `Before  \r\n${block}\r\nAfter\t`);
+  const result = run(path.join(scripts, 'autofix-linting.mjs'), root);
+  assert.strictEqual(result.status, 0, result.stderr);
+  assert.strictEqual(fs.readFileSync(guide, 'utf8'), `Before\r\n${block}\r\nAfter`);
+});
+
 test('a failed generator stops sync and propagates through the orchestrator', root => {
   const target = install(root);
   fs.writeFileSync(path.join(target, 'generate-section-index.mjs'), 'process.exit(23);\n');
