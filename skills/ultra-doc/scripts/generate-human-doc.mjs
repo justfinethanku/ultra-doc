@@ -3,6 +3,7 @@
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
+import { markdownLines } from './markdown-fence.mjs';
 const LLM_DIR = path.join(process.cwd(), 'context_for_llms');
 const HUMAN_DIR = path.join(process.cwd(), 'context_for_humans');
 const DEBUG_DIR = path.join(process.cwd(), 'logs', 'ultra-doc');
@@ -24,8 +25,8 @@ function extractSections(content) {
     const sections = [];
     let current = null;
 
-    for (const line of lines) {
-        const match = line.match(/^(#{1,6})\s+(.*)$/);
+    for (const { line, fenced } of markdownLines(lines)) {
+        const match = !fenced && line.match(/^(#{1,6})\s+(.*)$/);
         if (match) {
             if (current) sections.push(current);
             current = { level: match[1].length, heading: match[2].trim(), body: [] };

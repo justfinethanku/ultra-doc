@@ -3,6 +3,7 @@
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
+import { markdownLines } from './markdown-fence.mjs';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -21,10 +22,8 @@ function extractSections(content, filename) {
   let currentSection = null;
   let currentContent = [];
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-
-    const headingMatch = line.match(/^(#{1,6})\s+(.+)/);
+  for (const { index: i, line, fenced } of markdownLines(lines)) {
+    const headingMatch = !fenced && line.match(/^(#{1,6})\s+(.+)/);
 
     if (headingMatch) {
       if (currentSection) {

@@ -41,6 +41,21 @@ function install(root) {
   return target;
 }
 
+test('the humanizer ignores fenced comments when finding headings', root => {
+  const docs = path.join(root, 'context_for_llms');
+  const human = path.join(root, 'context_for_humans');
+  const example = '```sh\r\n# shell comment\r\necho ok\r\n```';
+  const guide = [example, '# Guide', '~~~sh', '## shell note', '~~~', '## Usage', 'Done.'].join('\r\n');
+  fs.writeFileSync(path.join(docs, 'example.md'), example);
+  fs.writeFileSync(path.join(docs, 'guide.md'), guide);
+
+  const result = run(path.join(scripts, 'generate-human-doc.mjs'), root);
+  assert.strictEqual(result.status, 0, result.stderr);
+  assert.deepStrictEqual(fs.readFileSync(path.join(human, 'example.md')), Buffer.from(example));
+  const overview = fs.readFileSync(path.join(human, 'guide.md'), 'utf8');
+  assert.deepStrictEqual(overview.match(/^#{1,6} .+$/gm), ['# Guide – Human Overview', '## Usage']);
+});
+
 test('the humanizer converts CRLF guides and preserves heading-free imports', root => {
   const docs = path.join(root, 'context_for_llms');
   const human = file => fs.readFileSync(path.join(root, 'context_for_humans', file), 'utf8');
@@ -53,6 +68,65 @@ test('the humanizer converts CRLF guides and preserves heading-free imports', ro
   const overview = human('guide.md');
   assert(overview.includes('# Guide – Human Overview\n\n> Start here.'), 'missing CRLF title or summary');
   assert(overview.includes('**Key files referenced:** `src/example.js`'), 'missing section file callout');
+});
+
+test('the section index keeps fenced headings in the enclosing section', root => {
+  const docs = path.join(root, 'context_for_llms');
+  const guide = ['# Guide', '```sh', '# shell comment', 'echo ok', '```'].join('\r\n');
+  const example = [
+    '## Example', '   ~~~~md', '~~~', '# shorter fence', '````', '## wrong marker',
+    '~~~~ more', '# still fenced', ' ~~~~~\t', 'After the fence.'
+  ].join('\r\n');
+  const next = '## Next\r\nDone.';
+  fs.writeFileSync(path.join(docs, 'guide.md'), [guide, example, next].join('\r\n'));
+
+  const result = run(path.join(scripts, 'generate-section-index.mjs'), root);
+  assert.strictEqual(result.status, 0, result.stderr);
+  const { sections } = JSON.parse(fs.readFileSync(path.join(docs, 'SECTIONS.json')));
+  assert.deepStrictEqual(sections.map(s => [s.heading, s.line, s.lines, s.content]), [
+    ['Guide', 1, 5, guide],
+    ['Example', 6, 10, example],
+    ['Next', 16, 2, next]
+  ]);
+});
+
+test('an unclosed example stops at the file boundary', root => {
+  const docs = path.join(root, 'context_for_llms');
+  const example = '# Intro\n````sh\n```\n# Not a heading';
+  fs.writeFileSync(path.join(docs, 'example.md'), example);
+  fs.writeFileSync(path.join(docs, 'guide.md'), '# Guide');
+  const result = run(path.join(scripts, 'generate-section-index.mjs'), root);
+  assert.strictEqual(result.status, 0, result.stderr);
+  const { sections } = JSON.parse(fs.readFileSync(path.join(docs, 'SECTIONS.json')));
+  assert.deepStrictEqual(sections.map(s => s.content).sort(), ['# Guide', example]);
+});
+
+test('navigation, pointers and lint use the same headings outside code fences', root => {
+  const docs = path.join(root, 'context_for_llms');
+  const guide = path.join(docs, 'guide.md');
+  const text = [
+    '~~~sh', '# Comment', '~~~', '# Guide', '## Usage',
+    '```sh', '#### Wrong level', '## Usage', '#', '```', 'See `src/example.js`.'
+  ];
+  fs.writeFileSync(guide, text.join('\r\n'));
+  for (const script of ['generate-code-pointers', 'generate-llm-index', 'lint-documentation']) {
+    const result = run(path.join(scripts, script + '.mjs'), root, { ULTRA_DOC_SKIP_PARITY: '1' });
+    assert.strictEqual(result.status, 0, result.stdout + result.stderr);
+    assert(!/\[(heading-structure|duplicate-headings|empty-headings)\]/.test(result.stdout));
+  }
+  const index = fs.readFileSync(path.join(docs, 'INDEX.md'), 'utf8');
+  assert(index.includes('**Description:** Guide\n'));
+  const { pointers } = JSON.parse(fs.readFileSync(path.join(docs, 'CODE_POINTERS.json')));
+  assert.deepStrictEqual(Object.keys(pointers), ['guide.md#Usage']);
+  assert.strictEqual(pointers['guide.md#Usage'].startLine, 5);
+  assert.deepStrictEqual(pointers['guide.md#Usage'].files, ['src/example.js']);
+
+  fs.appendFileSync(guide, '\n#### Skip\n## Usage\n#\n');
+  const lint = run(path.join(scripts, 'lint-documentation.mjs'), root, { ULTRA_DOC_SKIP_PARITY: '1' });
+  assert.strictEqual(lint.status, 1);
+  assert(lint.stdout.includes('Line 12: Heading level skipped'));
+  assert(lint.stdout.includes('Line 13: Duplicate heading'));
+  assert(lint.stdout.includes('Line 14: Empty heading'));
 });
 
 test('one sync indexes the final autofixed content and new lint digest', root => {
@@ -74,6 +148,23 @@ test('one sync indexes the final autofixed content and new lint digest', root =>
   const index = fs.readFileSync(path.join(docs, 'INDEX.md'), 'utf8');
   assert(index.includes('### LINT_WARNINGS.md'), 'navigation must include new digest');
   assert(index.includes('### CODE_POINTERS.json'), 'navigation must include overlays generated this run');
+});
+
+test('heading autofixes ignore fenced examples and resume after the closing fence', root => {
+  const guide = path.join(root, 'context_for_llms/guide.md');
+  const examples = [
+    '```sh', '# comment', 'echo ok', '```',
+    '~~~~md', '### File Structure', '**Example:**', '~~~~'
+  ].join('\n');
+  fs.writeFileSync(guide, [
+    '# Guide', '', examples, '### Usage', '### File Structure', '', '**Notes:**', ''
+  ].join('\n'));
+
+  const result = run(path.join(scripts, 'autofix-linting.mjs'), root);
+  assert.strictEqual(result.status, 0, result.stderr);
+  assert.strictEqual(fs.readFileSync(guide, 'utf8'), [
+    '# Guide', '', examples, '', '## Usage (Section)', '', '### Usage', '', '## File Structure', '', '## Notes', ''
+  ].join('\n'));
 });
 
 test('a failed generator stops sync and propagates through the orchestrator', root => {

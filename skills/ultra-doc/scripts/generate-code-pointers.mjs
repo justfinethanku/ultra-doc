@@ -3,6 +3,7 @@
 import fs from 'fs';
 import projectFs from './project-fs.mjs';
 import path from 'path';
+import { markdownLines } from './markdown-fence.mjs';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -15,13 +16,12 @@ const OUTPUT_FILE = path.join(LLM_DIR, 'CODE_POINTERS.json');
 const FILE_REGEX = /`([^`]+\.(?:mjs|js|ts|md|json))`/g;
 
 function extractSections(content) {
-    const lines = content.split('\n');
+    const lines = content.split(/\r?\n/);
     const sections = [];
     let current = null;
 
-    for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        const match = line.match(/^(#{1,6})\s+(.*)$/);
+    for (const { index: i, line, fenced } of markdownLines(lines)) {
+        const match = !fenced && line.match(/^(#{1,6})\s+(.*)$/);
         if (match) {
             if (current) sections.push(current);
             current = {
